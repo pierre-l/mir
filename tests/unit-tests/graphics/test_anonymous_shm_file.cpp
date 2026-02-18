@@ -15,7 +15,15 @@
  */
 
 #include <mir/anonymous_shm_file.h>
+
+#include <mir_test_framework/memfd_create_wrapper.h>
+#include <mir_test_framework/open_wrapper.h>
+#include <mir_test_framework/unlink_wrapper.h>
+#include <mir_test_framework/close_wrapper.h>
+
 #include <gtest/gtest.h>
+#include <fcntl.h>
+#include <cstring>
 
 TEST(AnonymousShmFile, is_created)
 {
@@ -59,5 +67,59 @@ TEST(AnonymousShmFile, writing_to_base_ptr_writes_to_file)
     for (size_t i = 0; i < file_size; i++)
     {
         EXPECT_EQ(base_ptr[i], buffer[i]) << "i=" << i;
+    }
+}
+
+namespace mtf = mir_test_framework;
+
+TEST(AnonymousShmFile, exception_reports_unlink_errno_not_close_errno)
+{
+    // Force the mkostemp fallback path
+    auto memfd_handler = mtf::add_memfd_create_handler(
+        [](char const*, unsigned int) -> std::optional<int>
+        {
+            errno = ENOSYS;
+            return -1;
+        });
+
+    auto open_handler = mtf::add_open_handler(
+        [](char const*, int flags, std::optional<mode_t>) -> std::optional<int>
+        {
+            if (flags & O_TMPFILE)
+            {
+                errno = EISDIR;
+                return -1;
+            }
+            return {};
+        });
+
+    // Make close() clobber errno — the fix should prevent this from leaking
+    // into the exception
+    auto close_handler = mtf::add_close_handler(
+        [](int) -> std::optional<int>
+        {
+            errno = EIO;
+            return 0;
+        });
+
+    auto unlink_handler = mtf::add_unlink_handler(
+        [](char const* path) -> std::optional<int>
+        {
+            if (std::strncmp(path, "/dev/shm/mir-buffer-", 20) == 0)
+            {
+                errno = EPERM;
+                return -1;
+            }
+            return {};
+        });
+
+    try
+    {
+        mir::AnonymousShmFile shm{100};
+        FAIL() << "Expected std::system_error";
+    }
+    catch (std::system_error const& e)
+    {
+        EXPECT_EQ(e.code().value(), EPERM);
     }
 }

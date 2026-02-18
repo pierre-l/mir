@@ -47,6 +47,12 @@ add_library(mir-public-test-framework OBJECT
   test_wlcs_display_server.cpp ${PROJECT_SOURCE_DIR}/include/test/miral/test_wlcs_display_server.h
   ${PROJECT_SOURCE_DIR}/tests/include/mir_test_framework/mmap_wrapper.h
   mmap_wrapper.cpp
+  ${PROJECT_SOURCE_DIR}/tests/include/mir_test_framework/memfd_create_wrapper.h
+  memfd_create_wrapper.cpp
+  ${PROJECT_SOURCE_DIR}/tests/include/mir_test_framework/unlink_wrapper.h
+  unlink_wrapper.cpp
+  ${PROJECT_SOURCE_DIR}/tests/include/mir_test_framework/close_wrapper.h
+  close_wrapper.cpp
   window_management_test_harness.cpp ${PROJECT_SOURCE_DIR}/include/test/mir_test_framework/window_management_test_harness.h
 )
 
